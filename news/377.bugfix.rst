@@ -1,0 +1,1 @@
+Fix missing Python frames when a statically linked interpreter also has a ``libpython`` shared library loaded.
