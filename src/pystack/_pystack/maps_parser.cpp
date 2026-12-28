@@ -284,6 +284,14 @@ parseMapInformation(
         }
     }
 
+    // A statically linked interpreter has its own runtime, even if some extension
+    // also loads a libpython.so. That copy of the library is never initialized.
+    SectionInfo runtime_info;
+    if (!libpython_binaries.empty() && getSectionInfo(python.Path(), ".PyRuntime", &runtime_info)) {
+        LOG(INFO) << "The executable contains the Python runtime, ignoring libpython";
+        libpython_binaries.clear();
+    }
+
     uintptr_t load_point = 0;
     if (libpython_binaries.size() > 1) {
         throw std::runtime_error(
