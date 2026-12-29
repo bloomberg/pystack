@@ -1224,7 +1224,7 @@ AbstractProcessManager::clampSizes(python_v& debug_offsets) const
     // the ones that we're interested in or have offsets for.
 #define update_size(structure, field)                                                                   \
     debug_offsets.structure.size = std::max(                                                            \
-            (size_t)debug_offsets.structure.size,                                                       \
+            (offset_t)debug_offsets.structure.size,                                                     \
             debug_offsets.structure.field.offset                                                        \
                     + sizeof(decltype(debug_offsets.structure.field)::Type))
 
