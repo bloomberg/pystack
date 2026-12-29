@@ -46,6 +46,7 @@ def find_frame(frames, name):
         True,
         False,
         1234,
+        100000,
         1234567890123456,
         "Hello world",
         3.14,
@@ -59,6 +60,7 @@ def find_frame(frames, name):
         "True",
         "False",
         "small integer",
+        "medium integer",
         "big_integer",
         "string",
         "float",
@@ -344,18 +346,19 @@ first_func()
     }
 
 
+@pytest.mark.parametrize("value", [999999999999999999999999, 2**90])
 @ALL_PYTHONS
 @ALL_SOURCES
-def test_gigantic_integer(generate_threads, python, tmpdir):
+def test_gigantic_integer(generate_threads, python, value, tmpdir):
     # GIVEN
     _, python_executable = python
 
-    program_template = """
+    program_template = f"""
 import sys
 import time
 
 def first_func():
-    the_local = 999999999999999999999999
+    the_local = {value}
     second_func(the_local)
 
 def second_func(the_argument):

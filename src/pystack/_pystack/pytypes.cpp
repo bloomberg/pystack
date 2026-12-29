@@ -151,11 +151,10 @@ LongObject::LongObject(
         bool is_bool)
 : d_is_bool(is_bool)
 {
-#ifdef ENVIRONMENT64
-    constexpr unsigned int shift = 30;
-#else
-    constexpr unsigned int shift = 15;
-#endif
+    // 64-bit interpreters have always used 30-bit digits by default. 32-bit ones
+    // used 15-bit digits until Python 3.11 made 30-bit digits the default there.
+    const bool uses_30bit_digits = sizeof(void*) >= 8 || manager->versionIsAtLeast(3, 11);
+    const unsigned int shift = uses_30bit_digits ? 30 : 15;
 
     Structure<py_long_v> longobj(manager, addr);
     ssize_t size;
@@ -193,15 +192,25 @@ LongObject::LongObject(
      *       #define PyLong_SHIFT        15
      */
 
-    std::vector<digit> digits;
-    digits.resize(size);
-    manager->copyMemoryFromProcess(
-            longobj.getFieldRemoteAddress(&py_long_v::o_ob_digit),
-            sizeof(digit) * size,
-            digits.data());
+    // The most significant digit is never zero, so if its place value doesn't
+    // fit in a long long then neither does the number.
+    if (static_cast<size_t>(size - 1) * shift >= 63) {
+        d_overflowed = true;
+        return;
+    }
+
+    std::vector<uint32_t> digits(size);
+    const remote_addr_t digits_addr = longobj.getFieldRemoteAddress(&py_long_v::o_ob_digit);
+    if (uses_30bit_digits) {
+        manager->copyMemoryFromProcess(digits_addr, sizeof(uint32_t) * size, digits.data());
+    } else {
+        std::vector<uint16_t> short_digits(size);
+        manager->copyMemoryFromProcess(digits_addr, sizeof(uint16_t) * size, short_digits.data());
+        std::copy(short_digits.begin(), short_digits.end(), digits.begin());
+    }
     for (ssize_t i = 0; i < size; ++i) {
         long long factor;
-        if (__builtin_mul_overflow(digits[i], (1Lu << (ssize_t)(shift * i)), &factor)) {
+        if (__builtin_mul_overflow(digits[i], (1ULL << (shift * i)), &factor)) {
             d_overflowed = true;
             return;
         }

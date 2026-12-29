@@ -1,0 +1,1 @@
+Fix wrong values being reported for integers above 65535 on 32-bit architectures, and for some huge integers on all architectures.
